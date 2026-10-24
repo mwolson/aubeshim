@@ -86,6 +86,11 @@ Before creating or updating a repro:
    category. Set the category correctly at creation time: changing it after
    filing does not notify maintainers, and discussion authors cannot delete a
    mis-filed discussion, only close it.
+5. End every discussion post and comment with Mike's standard footer, set off by
+   a horizontal rule (a blank line, `---`, a blank line), for example
+   `Sent by Mike's agent (Claude Opus 5.5 in T3 Code, Claude Code harness)`. Do
+   not name private projects (such as Alairo's repos) in public posts or repro
+   cases; describe them generically.
 
 When a maintainer asks for a test against an unreleased fix PR, use the PR's CI
 artifact instead of building aube locally:
