@@ -1,3 +1,4 @@
+mod caller;
 mod cli;
 mod config;
 mod globals;
@@ -188,6 +189,7 @@ mod tests {
             global_packages: GlobalPackages::Mise,
             hoisted: Vec::new(),
             ignore: vec![pattern.clone()],
+            raw_version_callers: Vec::new(),
             shim: vec![pattern],
         };
         let plan = plan_for_config(ShimTool::Yarn, &os(&["install"]), &config, &repo.cwd).unwrap();
@@ -474,6 +476,7 @@ hoisted = [
   "~/devel/projects/t3code-parent/trees/**",
 ]
 ignore = ["~/devel/work/broken-expo"]
+raw_version_callers = ["vp", "*/vite-plus/bin/vp"]
 shim = ["~/devel/work/*"]
 "#,
             Path::new("/tmp/aubeshim-config.toml"),
@@ -489,6 +492,10 @@ shim = ["~/devel/work/*"]
                 "~/devel/projects/t3code-parent/t3code/**".to_owned(),
                 "~/devel/projects/t3code-parent/trees/**".to_owned(),
             ]
+        );
+        assert_eq!(
+            config.raw_version_callers,
+            vec!["vp".to_owned(), "*/vite-plus/bin/vp".to_owned()]
         );
     }
 

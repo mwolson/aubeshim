@@ -137,6 +137,10 @@ ignore = [
   "~/devel/work/legacy/**",
 ]
 
+raw_version_callers = [
+  "vp",
+]
+
 shim = [
   "~/devel/work/*",
   "~/devel/projects/**",
@@ -171,6 +175,30 @@ linker env.
 package manager. `shim` is a list of directory globs that should use `aube`.
 `default` controls what happens when no directory glob matches and defaults to
 `true`.
+
+`raw_version_callers` is a list of parent-process glob patterns that receive the
+real downstream tool's `--version` / `-v` output without the appended
+`(shimmed by aubeshim ...)` line. It defaults to `["vp"]` so Vite+ can parse
+single-line package-manager versions while interactive shells and scripts still
+see the shim hint. Set `raw_version_callers = []` to always include the hint in
+shimmed directories. Each entry supports glob wildcards (`*` matches across `/`,
+`?`, `[...]`) and `{a,b}` brace alternation (including nested braces and empty
+alternatives such as `{, *}`) in one of three forms:
+
+- Bare name (no `/` or whitespace), such as `"vp"`, `"vite-*"`, or
+  `"{vp,corepack}"`: matches the parent process name, executable basename, or
+  script basename for common interpreters (`node`, `bun`, `deno`, `sh`, `bash`,
+  `zsh`, `python`, `ruby`, `perl`, including `env` wrappers). Inline evaluations
+  such as `bash -c` or `node -e` do not match by script basename.
+- Path glob (contains `/`, no whitespace), such as `"*/vite-plus/bin/vp"` or
+  `"~/bin/vp"`: expands leading `~/` and matches the parent executable or script
+  path (including symlink targets).
+- Command-line glob (contains whitespace), such as `"node */vite-plus/bin/vp *"`
+  or `"*vite-plus/bin/vp {install,add,update}{, *}"`: matches the parent
+  process's full command line, letting you match specific subcommands.
+
+Run a command with `AUBESHIM_DEBUG=1` to print the detected parent caller
+details on `--version` / `-v` calls when writing a pattern.
 
 Precedence is:
 
@@ -298,7 +326,8 @@ configured value for one shell session or command with
   tool. Examples include `bunx --bun` and `npx --workspace`.
 - `--version` and `-v` print the real package manager version. In repos where
   aubeshim is configured to shim, they also print the aubeshim and aube versions
-  in a parenthesized hint.
+  in a parenthesized hint unless the parent process matches
+  `raw_version_callers` (defaults to `["vp"]`).
 
 Global package commands route through `global_packages`, which defaults to
 `"auto"`:

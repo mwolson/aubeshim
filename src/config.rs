@@ -1,3 +1,4 @@
+use crate::caller::validate_caller_pattern;
 use crate::home_dir;
 use anyhow::{Context, Result};
 use glob::{MatchOptions, Pattern};
@@ -14,6 +15,7 @@ pub struct Config {
     pub global_packages: GlobalPackages,
     pub hoisted: Vec<String>,
     pub ignore: Vec<String>,
+    pub raw_version_callers: Vec<String>,
     pub shim: Vec<String>,
 }
 
@@ -33,9 +35,14 @@ impl Default for Config {
             global_packages: GlobalPackages::Auto,
             hoisted: Vec::new(),
             ignore: Vec::new(),
+            raw_version_callers: default_raw_version_callers(),
             shim: Vec::new(),
         }
     }
+}
+
+fn default_raw_version_callers() -> Vec<String> {
+    vec!["vp".to_owned()]
 }
 
 pub fn default_config_path() -> PathBuf {
@@ -75,6 +82,9 @@ fn validate_config(config: &Config) -> Result<()> {
         .chain(config.shim.iter())
     {
         compile_dir_glob(pattern)?;
+    }
+    for pattern in &config.raw_version_callers {
+        validate_caller_pattern(pattern)?;
     }
     Ok(())
 }
@@ -137,7 +147,7 @@ fn dir_glob_match_options() -> MatchOptions {
     }
 }
 
-fn expand_home(pattern: &str) -> String {
+pub(crate) fn expand_home(pattern: &str) -> String {
     if pattern == "~" {
         return home_dir().to_string_lossy().into_owned();
     }
@@ -219,5 +229,47 @@ mod tests {
             err.to_string().contains("invalid dir glob"),
             "unexpected error: {err}"
         );
+    }
+
+    #[test]
+    fn raw_version_callers_defaults_to_vp_and_can_be_cleared_or_customized() {
+        assert_eq!(Config::default().raw_version_callers, vec!["vp".to_owned()]);
+
+        let cleared = parse_config(
+            r#"raw_version_callers = []"#,
+            Path::new("/tmp/aubeshim-empty-callers.toml"),
+        )
+        .unwrap();
+        assert!(cleared.raw_version_callers.is_empty());
+
+        let custom = parse_config(
+            r#"raw_version_callers = ["vp", "*/vite-plus/bin/vp", "node */bin/tool *"]"#,
+            Path::new("/tmp/aubeshim-custom-callers.toml"),
+        )
+        .unwrap();
+        assert_eq!(
+            custom.raw_version_callers,
+            vec![
+                "vp".to_owned(),
+                "*/vite-plus/bin/vp".to_owned(),
+                "node */bin/tool *".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_raw_version_callers_globs() {
+        for content in [
+            r#"raw_version_callers = ["["]"#,
+            r#"raw_version_callers = [""]"#,
+            r#"raw_version_callers = ["   "]"#,
+        ] {
+            let err =
+                parse_config(content, Path::new("/tmp/aubeshim-invalid-callers.toml")).unwrap_err();
+            assert!(
+                err.to_string().contains("invalid raw_version_callers glob"),
+                "content={content}, unexpected error: {err}"
+            );
+        }
     }
 }

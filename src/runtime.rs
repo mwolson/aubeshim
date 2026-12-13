@@ -1,4 +1,5 @@
-use crate::config::{load_config, should_hoist, should_shim};
+use crate::caller::{detect_parent_process, matching_caller_pattern};
+use crate::config::{load_config, should_hoist, should_shim, Config};
 use crate::home_dir;
 use crate::planner::{plan_for_config, Plan, Target};
 use crate::shims::{default_shim_dir, is_executable_file, ShimTool};
@@ -27,10 +28,10 @@ pub fn exec_shim(tool: ShimTool, args: &[OsString]) -> Result<()> {
     }
 
     if is_version_request(args) {
-        let status = if shim {
+        let status = if shim && !caller_wants_raw_version(&config)? {
             run_version(tool, args)?
         } else {
-            // Passthrough version has no aube linker env.
+            // Passthrough and raw-version calls have no aube linker env.
             run_external_plan(None, real_plan_for(tool, args), false)?
         };
         std::process::exit(exit_code(status));
@@ -46,6 +47,28 @@ pub fn exec_shim(tool: ShimTool, args: &[OsString]) -> Result<()> {
 
 fn is_version_request(args: &[OsString]) -> bool {
     args.len() == 1 && matches!(args[0].to_str(), Some("--version" | "-v"))
+}
+
+fn caller_wants_raw_version(config: &Config) -> Result<bool> {
+    if config.raw_version_callers.is_empty() && !debug_enabled() {
+        return Ok(false);
+    }
+
+    let Some(caller) = detect_parent_process() else {
+        return Ok(false);
+    };
+    let matched = matching_caller_pattern(&caller, &config.raw_version_callers)?;
+    if debug_enabled() {
+        match matched {
+            Some(pattern) => debug_line(&format!(
+                "caller {} (matched raw_version_callers pattern {})",
+                caller.debug_summary(),
+                shell_word(pattern),
+            )),
+            None => debug_line(&format!("caller {}", caller.debug_summary())),
+        }
+    }
+    Ok(matched.is_some())
 }
 
 fn run_version(tool: ShimTool, args: &[OsString]) -> Result<ExitStatus> {
