@@ -67,11 +67,14 @@ Refresh with `aube run up:git` or `aube run up`.
 Before creating or updating a repro:
 
 1. Retest with the current `aube --version` and record the exact version.
-2. Check upstream aube discussions and pull requests for a matching report.
-   GitHub issues are disabled for the aube repo, so discussions are the main
-   upstream venue. If a broad existing discussion already covers the behavior,
-   cite it instead of making a duplicate minimal repro unless the new case adds
-   a clearly useful angle.
+2. Check upstream aube issues, discussions, and pull requests for a matching
+   report. Upstream accepts real-use bug reports in **GitHub Issues** (using
+   `.github/ISSUE_TEMPLATE/bug.yml` with its four required sections) and uses
+   Discussions for questions and ideas. Reports found by reading source code or
+   asking an agent to search the codebase will be closed upstream; only report
+   problems hit during real use. If an existing issue or discussion already
+   covers the behavior, cite it instead of making a duplicate minimal repro
+   unless the new case adds a clearly useful angle.
 3. Read the relevant official docs to make sure the behavior is not intentional,
    especially:
 
@@ -82,12 +85,13 @@ Before creating or updating a repro:
    https://aube.en.dev/package-manager/node-modules.html
    ```
 
-4. File new upstream reports in the aube discussions "Troubleshooting and Bugs"
-   category. Set the category correctly at creation time: changing it after
-   filing does not notify maintainers, and discussion authors cannot delete a
-   mis-filed discussion, only close it.
-5. End every discussion post and comment with Mike's standard footer, set off by
-   a horizontal rule (a blank line, `---`, a blank line), for example
+4. File new upstream bug reports as **GitHub Issues** in `aubepkg/aube` using
+   the four sections from `.github/ISSUE_TEMPLATE/bug.yml`: "What were you
+   trying to do when you hit this?", "What you ran", "What happened", and
+   "Version". Use Discussions only for questions or design ideas.
+5. End every upstream issue, discussion post, and comment with Mike's standard
+   footer, set off by a horizontal rule (a blank line, `---`, a blank line), for
+   example
    `Sent by Mike's agent (Claude Opus 5.5 in T3 Code, Claude Code harness)`. Do
    not name private projects (such as Alairo's repos) in public posts or repro
    cases; describe them generically.
@@ -113,19 +117,17 @@ artifact instead of building aube locally:
    on the discussion with the PR head SHA. Leave the case under Open until a
    release ships the fix.
 
-When an upstream discussion is fixed:
+When an upstream issue or discussion is fixed:
 
 1. Retest the minimal repro with the current `aube --version` and update the
    case list in the repro repo README (move Open to Fixed, record fix version
    and PR).
-2. Post a short confirmation comment on the discussion with the retested aube
-   version, repro path, and shipping fix/PR.
-3. Mark the maintainer's fix reply as the discussion **Answer** via the GraphQL
-   `markDiscussionCommentAsAnswer` mutation (needs the comment node id from the
-   discussion query). Do **not** close the discussion; leave it open with an
-   accepted answer so it stays searchable in the Troubleshooting category.
-4. Confirm afterward that `answer.author` is the maintainer and `closed` is
-   still false.
+2. For GitHub Issues and discussions that upstream's `link-discussions` workflow
+   already closed as `RESOLVED`, leave them closed without adding extra noise.
+3. If an older discussion is still open after the fix ships, verify the repro on
+   the shipping version, post a one-line confirmation comment (with Mike's
+   footer), and close it as `RESOLVED` via GraphQL `closeDiscussion` (matching
+   upstream's workflow instead of leaving it open with an Answer).
 
 Repro conventions:
 
@@ -205,3 +207,12 @@ the original package manager's response when compatibility is part of the claim.
    when GitHub generated one. Do not include routine verification sections or
    lists of check commands in public release notes; report validation in the
    chat handoff instead.
+
+8. Install the published release on all three of Mike's computers (`gamelin23`,
+   `maxstudio26`, and `zbook26`) right away once the release is good: bump any
+   `aubeshim` pin in `~/dotfiles/config/mise/config.toml` (if pinned), commit
+   and push `~/dotfiles`, pull `~/dotfiles` on each host, run
+   `MISE_MINIMUM_RELEASE_AGE=0 MISE_USE_VERSIONS_HOST=false mise upgrade aubeshim`
+   (or `mise install aubeshim`), refresh shims with `aubeshim install --force`
+   when shim layout changed, and verify `aubeshim --version` on every host.
+   Report an unreachable host instead of skipping it.
